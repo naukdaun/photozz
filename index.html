@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>photozz</title>
+  <style>
+    :root {
+      --backdrop: #6667ab;
+      background: var(--backdrop);
+    }
+
+    body {
+      margin: 0;
+    }
+
+    .stage {
+      position: relative;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      height: 100vh;
+      height: 100svh;
+      place-items: center;
+    }
+
+    .collage {
+      position: relative;
+      width: min(100%, 80vh, 736px);
+      width: min(100%, 80svh, 736px);
+      aspect-ratio: 4 / 5;
+      touch-action: pinch-zoom;
+      margin: 0;
+    }
+
+    .controls {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font: 400 14px/1.35 Inter, system-ui, sans-serif;
+    }
+
+    .stage.has-photo .controls {
+      top: auto;
+      bottom: 16px;
+      transform: translateX(-50%);
+    }
+
+    .upload-status,
+    .drop-hint {
+      color: #fffaf6;
+      background: #1d171b;
+      border-radius: 100px;
+    }
+
+    .text-action {
+      min-height: 44px;
+      padding: 0 8px;
+      border: 0;
+      color: #1d171b;
+      background: transparent;
+      font: 400 clamp(13px, min(2.1vw, 3.4svh), 18px)/1.35 Inter, system-ui, sans-serif;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .text-action:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 3px;
+    }
+
+    .actions {
+      position: absolute;
+      bottom: max(8px, env(safe-area-inset-bottom));
+      left: 50%;
+      gap: 16px;
+      transform: translateX(-50%);
+    }
+
+    .actions:not([hidden]) {
+      display: flex;
+    }
+
+    .actions .text-action {
+      color: var(--action-ink, #fff);
+    }
+
+    @media (max-height: 640px) {
+      .stage.has-photo {
+        box-sizing: border-box;
+        padding-bottom: 48px;
+      }
+
+      .stage.has-photo .collage {
+        width: min(100%, calc((100svh - 48px) * 0.8), 736px);
+      }
+    }
+
+    .upload-status {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      width: max-content;
+      max-width: calc(100vw - 32px);
+      margin: 0;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .upload-status:not(:empty),
+    .drop-hint {
+      padding: 8px 16px;
+    }
+
+    .stage:not(.has-photo) .upload-status {
+      top: calc(100% + 8px);
+      bottom: auto;
+    }
+
+    .drop-hint {
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: 50%;
+      margin: 0;
+      transform: translate(-50%, -50%);
+      font: 600 14px/1.35 system-ui, sans-serif;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .stage.is-dragging .collage {
+      outline: 2px dashed #1d171b;
+      outline-offset: -7px;
+    }
+
+    .stage.is-dragging:not(.has-photo) .photo-button {
+      visibility: hidden;
+    }
+
+    .portrait {
+      position: absolute;
+      inset: 8.695652% 11.956522%;
+      background: #fff;
+    }
+
+    .portrait img:not([hidden]) {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .mask {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template: repeat(10, 1fr) / repeat(7, 1fr);
+      pointer-events: none;
+    }
+
+    .tile {
+      grid-row: var(--row);
+      grid-column: var(--column);
+      display: grid;
+      grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+    }
+
+    .tile:empty,
+    .pixel.is-covered {
+      background: var(--backdrop);
+    }
+
+    .stage:not(.has-photo) .tile.is-label-space .pixel {
+      background: transparent;
+    }
+
+    .shift-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .shift-layer {
+        visibility: hidden;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="collage">
+      <div class="portrait">
+        <img draggable="false" alt="Ваша фотография в интерактивном коллаже" hidden>
+        <div class="mask" aria-hidden="true">
+          <span class="tile" style="--row: 1; --column: 1"></span>
+          <span class="tile" style="--row: 1; --column: 2"></span>
+          <span class="tile" style="--row: 1; --column: 4"></span>
+          <span class="tile" style="--row: 1; --column: 5"></span>
+          <span class="tile" style="--row: 1; --column: 7"></span>
+          <span class="tile" style="--row: 2; --column: 1"></span>
+          <span class="tile" style="--row: 2; --column: 4"></span>
+          <span class="tile" style="--row: 3; --column: 1"></span>
+          <span class="tile" style="--row: 4; --column: 2"></span>
+          <span class="tile" style="--row: 6; --column: 3"></span>
+          <span class="tile" style="--row: 8; --column: 7"></span>
+          <span class="tile" style="--row: 9; --column: 1"></span>
+          <span class="tile" style="--row: 9; --column: 7"></span>
+          <span class="tile" style="--row: 10; --column: 1"></span>
+          <span class="tile" style="--row: 10; --column: 3"></span>
+          <span class="tile" style="--row: 10; --column: 5"></span>
+          <span class="tile" style="--row: 10; --column: 7"></span>
+        </div>
+        <canvas class="shift-layer" aria-hidden="true"></canvas>
+      </div>
+      <p class="drop-hint" hidden>Отпустите фото</p>
+    </div>
+    <div class="controls">
+      <p class="upload-status" role="status"></p>
+      <button class="photo-button text-action" type="button">загрузить фотографию</button>
+      <input class="photo-input" type="file" accept="image/*" hidden>
+    </div>
+    <div class="actions" hidden>
+      <button class="refresh-button text-action" type="button">обновить</button>
+      <button class="download-button text-action" type="button">скачать</button>
+    </div>
+  </main>
+  <script>
+    const stage = document.querySelector('.stage');
+    const collage = document.querySelector('.collage');
+    const mask = collage.querySelector('.mask');
+    const photo = collage.querySelector('img');
+    const shiftLayer = collage.querySelector('.shift-layer');
+    const shiftContext = shiftLayer.getContext('2d');
+    const uploadButton = document.querySelector('.photo-button');
+    const actions = document.querySelector('.actions');
+    const refreshButton = document.querySelector('.refresh-button');
+    const downloadButton = document.querySelector('.download-button');
+    const uploadStatus = document.querySelector('.upload-status');
+    const photoInput = document.querySelector('.photo-input');
+    const dropHint = document.querySelector('.drop-hint');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const columnCount = 7;
+    const rowCount = 10;
+    // Screen approximations of Pantone Colors of the Year, 2000–2027.
+    const colors = [
+      '#9bb7d4', // 2000 Cerulean
+      '#c74375', // 2001 Fuchsia Rose
+      '#bf1932', // 2002 True Red
+      '#7bc4c4', // 2003 Aqua Sky
+      '#e2583e', // 2004 Tigerlily
+      '#53b0ae', // 2005 Blue Turquoise
+      '#decdbe', // 2006 Sand Dollar
+      '#9b1b30', // 2007 Chili Pepper
+      '#5a5b9f', // 2008 Blue Iris
+      '#f0c05a', // 2009 Mimosa
+      '#45b5aa', // 2010 Turquoise
+      '#d94f70', // 2011 Honeysuckle
+      '#dd4124', // 2012 Tangerine Tango
+      '#009473', // 2013 Emerald
+      '#ad5e99', // 2014 Radiant Orchid
+      '#964f4c', // 2015 Marsala
+      '#f7caca', // 2016 Rose Quartz
+      '#93a9d1', // 2016 Serenity
+      '#88b04b', // 2017 Greenery
+      '#5f4b8b', // 2018 Ultra Violet
+      '#ff6f61', // 2019 Living Coral
+      '#0f4c81', // 2020 Classic Blue
+      '#939597', // 2021 Ultimate Gray
+      '#f5df4d', // 2021 Illuminating
+      '#6667ab', // 2022 Very Peri
+      '#bb2649', // 2023 Viva Magenta
+      '#ffbe98', // 2024 Peach Fuzz
+      '#a47864', // 2025 Mocha Mousse
+      '#f0eee9', // 2026 Cloud Dancer
+      '#85ced1', // 2027 Aqua Splash
+    ];
+    // A hash covers the cell. Digits 1–4 cover one quadrant in reading order.
+    const layouts = [
+      null,
+      `#.#..##
+       ##....#
+       #......
+       .......
+       .#....#
+       ......#
+       #......
+       #......
+       ......#
+       #.#.#.#`,
+      `##..###
+       #....#.
+       .......
+       #.....#
+       #......
+       .......
+       ..#....
+       .......
+       #......
+       .##..##`,
+      `.###..#
+       ......#
+       #......
+       ##.....
+       .......
+       #.....#
+       .......
+       ......#
+       #......
+       #..#..#`,
+      `#...#.#
+       #.....#
+       #......
+       #......
+       .#.....
+       .......
+       ......#
+       ......#
+       ##.....
+       ##..#.#`,
+      `###...#
+       #......
+       .......
+       .#....#
+       ......#
+       .......
+       #......
+       .......
+       #.....#
+       .#.#.##`,
+      `#1#..##
+       #...#2.
+       .3....#
+       ##...1#
+       #.....2
+       ......#
+       #..4...
+       ..#...#
+       #....##
+       #.2#..#`,
+      `##.4#.#
+       1....##
+       #...2..
+       ......#
+       #......
+       ......3
+       ##....#
+       #......
+       .1...#.
+       ##..#.#`,
+      `..##.##
+       3...#..
+       #......
+       ##...4.
+       #.....#
+       ......#
+       1.....#
+       #..2...
+       ##.....
+       #.#4.##`,
+      `#.#2##.
+       ##....#
+       .....##
+       1#.....
+       ......#
+       #......
+       #....3#
+       ....#..
+       #......
+       .#1##.#`,
+      `##.##..
+       #..4..#
+       1......
+       #.....#
+       ......#
+       ##.....
+       .....2#
+       #......
+       ###...3
+       #..##.#`,
+      `#...###
+       ..##..#
+       #.....1
+       ......#
+       ##.....
+       #.....#
+       ..4....
+       ##....#
+       #...#..
+       #2.#.##`,
+      `###.2#.
+       #..#..#
+       #......
+       2.....#
+       ......#
+       #......
+       #......
+       ....3##
+       ##.....
+       #..#4.#`,
+      `##.1#.#
+       #.....#
+       .....3#
+       ##.....
+       #......
+       ......#
+       #.....#
+       .....2.
+       ###....
+       .#4#..#`,
+    ];
+
+    let previousDesign = {};
+    try {
+      previousDesign = JSON.parse(sessionStorage.getItem('collage-design')) ?? {};
+    } catch {
+      // Some browsers restrict storage for local files.
+    }
+
+    function chooseIndex(options, previousIndex) {
+      const choices = options.map((_, index) => index).filter(index => index !== previousIndex);
+      return choices[Math.floor(Math.random() * choices.length)];
+    }
+
+    const coveredTiles = new Map([...mask.children].map(tile => {
+      const row = Number(tile.style.getPropertyValue('--row')) - 1;
+      const column = Number(tile.style.getPropertyValue('--column')) - 1;
+      return [row * columnCount + column, tile];
+    }));
+
+    const tiles = Array.from({ length: rowCount * columnCount }, (_, index) => {
+      const row = Math.floor(index / columnCount);
+      const column = index % columnCount;
+      const tile = coveredTiles.get(index) ?? document.createElement('span');
+
+      if (!coveredTiles.has(index)) {
+        tile.className = 'tile';
+        tile.style.setProperty('--row', row + 1);
+        tile.style.setProperty('--column', column + 1);
+        mask.append(tile);
+      }
+      tile.classList.toggle('is-label-space', row >= 4 && row <= 5 && column >= 1 && column <= 5);
+
+      return { tile, row, column, tileIndex: index };
+    });
+
+    const pixels = tiles.flatMap(({ tile, row, column, tileIndex }) =>
+      Array.from({ length: 4 }, (_, index) => {
+        const element = document.createElement('span');
+        element.className = 'pixel';
+        tile.append(element);
+
+        const x = column + (index % 2) / 2 + 0.25;
+        const y = row + Math.floor(index / 2) / 2 + 0.25;
+        const baseShift = (row + column + index) % 2 === 0 ? 0.23 : 0.37;
+        const distanceFromCenter = Math.hypot(
+          (x / columnCount - 0.56) / 0.44,
+          (y / rowCount - 0.43) / 0.43
+        );
+        const edge = Math.min(1, distanceFromCenter);
+        const strength = 0.7 + 0.3 * edge * edge * (3 - 2 * edge);
+        const shift = baseShift * strength;
+        return { element, tileIndex, quadrant: index + 1, x, y, shift, lastHit: -Infinity, dx: 0, dy: 0 };
+      })
+    );
+
+    let backdrop;
+
+    function refreshDesign() {
+      const colorIndex = chooseIndex(colors, previousDesign.colorIndex);
+      const layoutIndex = chooseIndex(layouts, previousDesign.layoutIndex);
+      previousDesign = { colorIndex, layoutIndex };
+      backdrop = colors[colorIndex];
+      document.documentElement.style.setProperty('--backdrop', backdrop);
+
+      const channels = backdrop.slice(1).match(/../g).map(hex => parseInt(hex, 16) / 255);
+      const [red, green, blue] = channels.map(channel =>
+        channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      );
+      const luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722;
+      document.documentElement.style.setProperty('--action-ink', luminance >= 0.18 ? '#000' : '#fff');
+
+      const layout = layouts[layoutIndex]?.replace(/\s/g, '');
+      for (const pixel of pixels) {
+        const shape = layout?.[pixel.tileIndex] ?? (coveredTiles.has(pixel.tileIndex) ? '#' : '.');
+        pixel.covered = shape === '#' || Number(shape) === pixel.quadrant;
+        pixel.radius = pixel.covered ? 1.2 : 1.05;
+        pixel.element.classList.toggle('is-covered', pixel.covered);
+      }
+
+      try {
+        sessionStorage.setItem('collage-design', JSON.stringify(previousDesign));
+      } catch {
+        // A local file may not have access to session storage.
+      }
+
+      resetShift();
+    }
+
+    let currentPhotoUrl = null;
+    let sourcePhoto = null;
+    let uploadRequest = 0;
+    let dragDepth = 0;
+
+    async function loadPhoto(file) {
+      const request = ++uploadRequest;
+      const url = URL.createObjectURL(file);
+      const preview = new Image();
+      preview.src = url;
+      uploadStatus.textContent = 'Открываю фото…';
+
+      try {
+        await preview.decode();
+      } catch {
+        URL.revokeObjectURL(url);
+        if (request === uploadRequest) {
+          uploadStatus.textContent = 'Не удалось открыть фото. Попробуйте JPG, PNG или WebP.';
+        }
+        return;
+      }
+
+      if (request !== uploadRequest) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      photo.src = url;
+      photo.hidden = false;
+      stage.classList.add('has-photo');
+      if (currentPhotoUrl) URL.revokeObjectURL(currentPhotoUrl);
+      currentPhotoUrl = url;
+      sourcePhoto = preview;
+      resetShift();
+      uploadButton.hidden = true;
+      actions.hidden = false;
+      uploadStatus.textContent = '';
+    }
+
+    uploadButton.addEventListener('click', () => photoInput.click());
+    photoInput.addEventListener('change', () => {
+      const [file] = photoInput.files;
+      if (file) loadPhoto(file);
+      photoInput.value = '';
+    });
+
+    function showDropTarget(isDragging) {
+      stage.classList.toggle('is-dragging', isDragging);
+      dropHint.hidden = !isDragging;
+    }
+
+    stage.addEventListener('dragenter', event => {
+      if (!Array.from(event.dataTransfer.types).includes('Files')) return;
+      event.preventDefault();
+      dragDepth += 1;
+      showDropTarget(true);
+    });
+    stage.addEventListener('dragover', event => {
+      if (!Array.from(event.dataTransfer.types).includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    });
+    stage.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) showDropTarget(false);
+    });
+    stage.addEventListener('drop', event => {
+      if (!Array.from(event.dataTransfer.types).includes('Files')) return;
+      event.preventDefault();
+      dragDepth = 0;
+      showDropTarget(false);
+      const [file, extraFile] = event.dataTransfer.files;
+
+      if (extraFile) {
+        uploadStatus.textContent = 'Перетащите одну фотографию.';
+      } else if (file) {
+        loadPhoto(file);
+      }
+    });
+
+    const trailLength = 1.7;
+    let previous = null;
+    let distanceTravelled = 0;
+    let shiftFrame = 0;
+    let captureTimer = 0;
+    let rememberedFrame = null;
+
+    function visibleFragments() {
+      return pixels.filter(pixel => distanceTravelled - pixel.lastHit <= trailLength);
+    }
+
+    function rememberFrame() {
+      clearTimeout(captureTimer);
+      captureTimer = 0;
+      rememberedFrame = visibleFragments().map(({ x, y, dx, dy, shift }) => ({ x, y, dx, dy, shift }));
+    }
+
+    function resetShift() {
+      endPath();
+      rememberedFrame = null;
+      distanceTravelled += trailLength + 1;
+      queueShiftRender();
+    }
+
+    function renderShift() {
+      shiftFrame = 0;
+      if (!sourcePhoto || !shiftContext) return;
+
+      const bounds = shiftLayer.getBoundingClientRect();
+      const density = Math.min(devicePixelRatio, 2);
+      const width = Math.max(1, Math.round(bounds.width * density));
+      const height = Math.max(1, Math.round(bounds.height * density));
+      if (shiftLayer.width !== width) shiftLayer.width = width;
+      if (shiftLayer.height !== height) shiftLayer.height = height;
+      shiftContext.clearRect(0, 0, width, height);
+      drawShift(shiftContext, width, height);
+    }
+
+    function coverCrop(width, height) {
+      const scale = Math.max(width / sourcePhoto.naturalWidth, height / sourcePhoto.naturalHeight);
+      return {
+        scale,
+        x: (sourcePhoto.naturalWidth - width / scale) / 2,
+        y: (sourcePhoto.naturalHeight - height / scale) / 2,
+      };
+    }
+
+    function pixelRect(pixel, width, height) {
+      const left = Math.round((pixel.x - 0.25) * width / columnCount);
+      const top = Math.round((pixel.y - 0.25) * height / rowCount);
+      const right = Math.round((pixel.x + 0.25) * width / columnCount);
+      const bottom = Math.round((pixel.y + 0.25) * height / rowCount);
+      return { left, top, w: right - left, h: bottom - top };
+    }
+
+    function drawShift(context, width, height, fragments = visibleFragments()) {
+      if (reducedMotion.matches) return;
+
+      const photoWidth = sourcePhoto.naturalWidth;
+      const photoHeight = sourcePhoto.naturalHeight;
+      const { scale, x: cropX, y: cropY } = coverCrop(width, height);
+      const cellWidth = width / columnCount;
+      const cellHeight = height / rowCount;
+      context.fillStyle = '#fff';
+
+      for (const pixel of fragments) {
+        const { left, top, w, h } = pixelRect(pixel, width, height);
+        if (!w || !h) continue;
+
+        const sw = w / scale;
+        const sh = h / scale;
+        const shiftX = pixel.dx * pixel.shift * cellWidth;
+        const shiftY = pixel.dy * pixel.shift * cellHeight;
+        const sx = Math.min(photoWidth - sw, Math.max(0, cropX + (left - shiftX) / scale));
+        const sy = Math.min(photoHeight - sh, Math.max(0, cropY + (top - shiftY) / scale));
+
+        context.fillRect(left, top, w, h);
+        context.drawImage(sourcePhoto, sx, sy, sw, sh, left, top, w, h);
+      }
+    }
+
+    function downloadFrame() {
+      if (!sourcePhoto) return;
+
+      const artboard = collage.getBoundingClientRect();
+      const portrait = mask.getBoundingClientRect();
+      const output = document.createElement('canvas');
+      output.width = 1472;
+      output.height = 1840;
+      const context = output.getContext('2d');
+      if (!context) {
+        uploadStatus.textContent = 'Не удалось сохранить коллаж.';
+        return;
+      }
+
+      const left = Math.round((portrait.left - artboard.left) / artboard.width * output.width);
+      const top = Math.round((portrait.top - artboard.top) / artboard.height * output.height);
+      const width = output.width - 2 * left;
+      const height = output.height - 2 * top;
+      const { scale, x, y } = coverCrop(width, height);
+
+      context.fillStyle = backdrop;
+      context.fillRect(0, 0, output.width, output.height);
+      context.translate(left, top);
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, width, height);
+      context.drawImage(sourcePhoto, x, y, width / scale, height / scale, 0, 0, width, height);
+      context.fillStyle = backdrop;
+      for (const pixel of pixels) {
+        if (!pixel.covered) continue;
+        const { left, top, w, h } = pixelRect(pixel, width, height);
+        context.fillRect(left, top, w, h);
+      }
+      drawShift(context, width, height, rememberedFrame ?? visibleFragments());
+
+      uploadStatus.textContent = '';
+      output.toBlob(blob => {
+        if (!blob) {
+          uploadStatus.textContent = 'Не удалось сохранить коллаж.';
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'фотоколлаж.png';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }, 'image/png');
+    }
+
+    function queueShiftRender() {
+      if (!shiftFrame) shiftFrame = requestAnimationFrame(renderShift);
+    }
+
+    function updateTrail(point) {
+      if (!previous) {
+        previous = point;
+        return;
+      }
+
+      const start = previous;
+      const dx = point.x - start.x;
+      const dy = point.y - start.y;
+      const segmentLength = Math.hypot(dx, dy);
+      if (!segmentLength) return;
+      const segmentStart = distanceTravelled;
+      distanceTravelled += segmentLength;
+      previous = point;
+
+      // Measure the trail in distance so the frame holds when the pointer stops.
+      for (const pixel of pixels) {
+        const projection = ((pixel.x - start.x) * dx + (pixel.y - start.y) * dy) / (segmentLength * segmentLength);
+        const along = Math.min(1, Math.max(0, projection));
+        const offset = Math.hypot(pixel.x - start.x - dx * along, pixel.y - start.y - dy * along);
+        if (offset > pixel.radius) continue;
+
+        pixel.lastHit = segmentStart + segmentLength * along;
+        pixel.dx = dx / segmentLength;
+        pixel.dy = dy / segmentLength;
+      }
+      queueShiftRender();
+    }
+
+    collage.addEventListener('pointermove', event => {
+      if (!currentPhotoUrl || !event.isPrimary || reducedMotion.matches) return;
+
+      const bounds = mask.getBoundingClientRect();
+      const point = {
+        x: (event.clientX - bounds.left) / bounds.width * columnCount,
+        y: (event.clientY - bounds.top) / bounds.height * rowCount,
+      };
+      updateTrail(point);
+
+      clearTimeout(captureTimer);
+      const overPortrait = point.x >= 0 && point.x <= columnCount && point.y >= 0 && point.y <= rowCount;
+      captureTimer = overPortrait ? setTimeout(rememberFrame, 180) : 0;
+    });
+
+    function endPath() {
+      clearTimeout(captureTimer);
+      captureTimer = 0;
+      previous = null;
+    }
+
+    collage.addEventListener('pointerleave', endPath);
+    collage.addEventListener('pointercancel', endPath);
+    collage.addEventListener('pointerup', event => {
+      if (event.pointerType !== 'touch') return;
+
+      if (captureTimer) rememberFrame();
+      endPath();
+    });
+    reducedMotion.addEventListener('change', () => {
+      endPath();
+      queueShiftRender();
+    });
+    new ResizeObserver(queueShiftRender).observe(shiftLayer);
+    refreshButton.addEventListener('click', refreshDesign);
+    downloadButton.addEventListener('click', downloadFrame);
+    refreshDesign();
+  </script>
+</body>
+</html>
