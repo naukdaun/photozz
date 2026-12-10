@@ -6,12 +6,16 @@
   <title>photozz</title>
   <style>
     :root {
+      --ui-text-size: clamp(13px, min(2.1vw, 3.4svh), 18px);
       --backdrop: #6667ab;
+      --menu-tint: #fffaf4 42%;
+      --menu-surface: color-mix(in srgb, var(--backdrop), var(--menu-tint));
       background: var(--backdrop);
     }
 
     body {
       margin: 0;
+      font: 400 var(--ui-text-size)/1.35 Inter, system-ui, sans-serif;
     }
 
     .stage {
@@ -24,6 +28,7 @@
     }
 
     .collage {
+      grid-area: 1 / 1;
       position: relative;
       width: min(100%, 80vh, 736px);
       width: min(100%, 80svh, 736px);
@@ -32,17 +37,21 @@
       margin: 0;
     }
 
+    .stage.has-photo .collage {
+      transform: translateY(max(-18px, -4svh));
+    }
+
     .controls {
       position: absolute;
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      font: 400 14px/1.35 Inter, system-ui, sans-serif;
+      font: inherit;
     }
 
     .stage.has-photo .controls {
       top: auto;
-      bottom: 16px;
+      bottom: calc(44px + max(8px, env(safe-area-inset-bottom)));
       transform: translateX(-50%);
     }
 
@@ -59,7 +68,7 @@
       border: 0;
       color: #1d171b;
       background: transparent;
-      font: 400 clamp(13px, min(2.1vw, 3.4svh), 18px)/1.35 Inter, system-ui, sans-serif;
+      font: inherit;
       white-space: nowrap;
       cursor: pointer;
     }
@@ -69,24 +78,168 @@
       outline-offset: 3px;
     }
 
-    .actions {
+    .action-dock {
       position: absolute;
-      bottom: max(8px, env(safe-area-inset-bottom));
+      bottom: max(10px, env(safe-area-inset-bottom));
       left: 50%;
-      gap: 16px;
       transform: translateX(-50%);
+      width: var(--dock-width, max-content);
+      height: 52px;
+      max-width: calc(100% - 20px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      place-items: center;
+      border-radius: 26px;
+      background: var(--menu-surface);
+      color: #292321;
+    }
+    .stage:not(.has-photo) .action-dock { display: none; }
+    .action-dock:has(.editor-actions[inert]) {
+      overflow: clip;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .action-dock { transition: width 200ms cubic-bezier(.22, 1, .36, 1); }
     }
 
-    .actions:not([hidden]) {
+    .actions {
+      grid-area: 1 / 1;
       display: flex;
+      position: relative;
+      align-items: center;
+      width: max-content;
+      max-width: calc(100vw - 20px);
+      box-sizing: border-box;
+      padding: 2px 4px;
     }
 
+    .actions[inert] {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .actions { transition: opacity 200ms ease-in-out 30ms; }
+      .actions[inert] { transition: opacity 100ms ease-out, visibility 0s 100ms; }
+    }
     .actions .text-action {
-      color: var(--action-ink, #fff);
+      border-radius: 22px;
+      color: inherit;
+    }
+
+    .actions .text-action:focus-visible {
+      outline-offset: -2px;
+    }
+
+    .icon-action, .record-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-action { box-sizing: border-box; width: 44px; }
+    .icon-action svg { width: 20px; height: 20px; }
+    .actions .icon-action {
+      width: 48px;
+      height: 48px;
+      padding: 12px;
+      border-radius: 50%;
+    }
+    .record-button { gap: 6px; padding-inline: 12px; }
+    .record-button::before, .take-status.is-recording::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #b93e32;
+      transform: translateY(1px); /* Optical center of the lowercase label. */
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .refresh-button svg {
+        transform: rotate(var(--refresh-angle, 0deg));
+        transition: transform 420ms cubic-bezier(.2, .85, .24, 1.12);
+      }
+    }
+
+    .more-toggle[aria-expanded="true"],
+    .actions .text-action:active { background: #00000010; }
+    @media (hover: hover) {
+      .actions .text-action:hover { background: #0000000d; }
+    }
+
+    .action-list {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      width: max-content;
+      display: grid;
+      padding: 4px;
+      border-radius: 26px;
+      background: var(--menu-surface);
+      color: #292321;
+      box-shadow: 0 4px 18px #251b171f;
+    }
+    .action-list[inert] {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .action-list {
+        transition: transform 180ms cubic-bezier(.2, .8, .2, 1), opacity 160ms ease-out, visibility 0s;
+      }
+      .action-list[inert] {
+        transform: translateY(12px);
+        transition: transform 150ms ease-in, opacity 150ms ease-in, visibility 0s 150ms;
+      }
+    }
+
+    .action-list .text-action { border-radius: 22px; padding-inline: 14px; text-align: left; }
+
+    .take-actions { gap: 6px; padding-left: 16px; }
+    .take-status { font-variant-numeric: tabular-nums; }
+    .take-status.is-recording { display: inline-flex; align-items: center; gap: 6px; }
+    @keyframes blink-recording { 50% { opacity: .28; } }
+    @media (prefers-reduced-motion: no-preference) {
+      .take-status.is-recording::before { animation: blink-recording 1.2s ease-in-out infinite; }
+    }
+
+    .stage.is-preview {
+      box-sizing: border-box;
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: 8px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+    .stage.is-preview .collage { visibility: hidden; }
+    .take-video {
+      grid-area: 1 / 1;
+      width: auto;
+      height: auto;
+      max-width: min(100%, 736px);
+      max-height: 100%;
+      min-height: 0;
+      object-fit: contain;
+      background: var(--backdrop);
+    }
+    .stage.is-preview .take-video:not(:fullscreen) { filter: url(#preview-field); }
+    .stage.is-preview .action-dock { grid-row: 2; position: static; z-index: 1; transform: none; }
+
+    .preview-actions { overflow-x: auto; scrollbar-width: none; }
+    .preview-actions .text-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding-inline: 12px;
+      text-decoration: none;
+    }
+
+    @media (max-width: 380px) {
+      .preview-actions .text-action { padding-inline: 6px; }
     }
 
     @media (max-height: 640px) {
-      .stage.has-photo {
+      .stage.has-photo:not(.is-preview) {
         box-sizing: border-box;
         padding-bottom: 48px;
       }
@@ -125,7 +278,7 @@
       left: 50%;
       margin: 0;
       transform: translate(-50%, -50%);
-      font: 600 14px/1.35 system-ui, sans-serif;
+      font: inherit;
       white-space: nowrap;
       pointer-events: none;
     }
@@ -176,6 +329,11 @@
       background: transparent;
     }
 
+    .stage:not(.has-photo) :is(.pixel:not(.is-covered), .is-label-space .pixel) {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
     .shift-layer {
       position: absolute;
       inset: 0;
@@ -184,7 +342,23 @@
       pointer-events: none;
     }
 
+    .frame-toggle {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .frame-toggle:focus-visible {
+      outline: 2px solid var(--action-ink);
+      outline-offset: -3px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
+      .frame-toggle { display: none; }
       .shift-layer {
         visibility: hidden;
       }
@@ -195,7 +369,7 @@
   <main class="stage">
     <div class="collage">
       <div class="portrait">
-        <img draggable="false" alt="Ваша фотография в интерактивном коллаже" hidden>
+        <img draggable="false" alt="ваша фотография в интерактивном коллаже" hidden>
         <div class="mask" aria-hidden="true">
           <span class="tile" style="--row: 1; --column: 1"></span>
           <span class="tile" style="--row: 1; --column: 2"></span>
@@ -215,18 +389,63 @@
           <span class="tile" style="--row: 10; --column: 5"></span>
           <span class="tile" style="--row: 10; --column: 7"></span>
         </div>
-        <canvas class="shift-layer" aria-hidden="true"></canvas>
       </div>
-      <p class="drop-hint" hidden>Отпустите фото</p>
+      <canvas class="shift-layer" aria-hidden="true"></canvas>
+      <button class="frame-toggle" type="button" aria-label="зафиксировать кадр" aria-pressed="false" hidden></button>
+      <p class="drop-hint" hidden>отпустите фото</p>
     </div>
+    <!-- Extend the encoded margin without a second player or changing the exported frame. -->
+    <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+      <defs>
+        <filter id="preview-field" filterUnits="userSpaceOnUse" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+          <feOffset in="SourceGraphic" dx="0" dy="0" x=".03" y=".03" width=".02" height=".02" result="margin"/>
+          <feTile in="margin"/>
+          <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+    </svg>
+    <video class="take-video" width="1080" height="1350" controls muted loop playsinline aria-label="предпросмотр дубля" hidden></video>
     <div class="controls">
       <p class="upload-status" role="status"></p>
       <button class="photo-button text-action" type="button">загрузить фотографию</button>
       <input class="photo-input" type="file" accept="image/*" hidden>
     </div>
-    <div class="actions" hidden>
-      <button class="refresh-button text-action" type="button">обновить</button>
-      <button class="download-button text-action" type="button">скачать</button>
+    <!-- Toolbar icons: mishanaer/deslop, primitives/icons/round/line @ 88ea839 -->
+    <div class="action-dock">
+      <div class="actions editor-actions">
+        <button class="refresh-button icon-action text-action" type="button" aria-label="сменить композицию" title="сменить композицию">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M21.553 11.938a1 1 0 0 1 .896 1.093l-.053.438a10.5 10.5 0 0 1-15.674 7.607A10.5 10.5 0 0 1 3.5 18.16V22a1 1 0 1 1-2 0v-6.5l.005-.102A1 1 0 0 1 2.5 14.5H9a1 1 0 1 1 0 2H4.79a8.5 8.5 0 0 0 8.393 3.917 8.5 8.5 0 0 0 7.276-7.582l.015-.102c.1-.496.564-.846 1.079-.796M21.5 1a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H15a1 1 0 1 1 0-2h4.21a8.498 8.498 0 0 0-15.678 3.763 1 1 0 0 1-1.992-.174 10.5 10.5 0 0 1 15.634-8.226A10.5 10.5 0 0 1 20.5 5.838V2a1 1 0 0 1 1-1"/></svg>
+        </button>
+        <button class="record-button text-action" type="button">записать</button>
+        <div class="more-actions">
+          <button class="more-toggle text-action icon-action" type="button" aria-expanded="false" aria-controls="extra-actions" aria-label="ещё действия" title="ещё действия">
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M4.5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4m7.5 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4m7.5 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4"/></svg>
+          </button>
+          <div class="action-list" id="extra-actions" inert>
+            <button class="replace-button text-action" type="button">заменить фото</button>
+            <button class="download-button text-action" type="button">скачать .png</button>
+          </div>
+        </div>
+      </div>
+      <div class="actions take-actions armed-actions" inert>
+        <span role="status">проведите по фото</span>
+        <button class="take-control text-action" type="button">отмена</button>
+      </div>
+      <div class="actions take-actions recording-actions" inert>
+        <span class="take-status is-recording" role="status">запись</span>
+        <time class="take-clock take-status">0:00</time>
+        <button class="take-control text-action" type="button">стоп</button>
+      </div>
+      <div class="actions take-actions stopping-actions" inert>
+        <span role="status">готовим видео…</span>
+        <time class="take-status"></time>
+        <button class="text-action" type="button" disabled>стоп</button>
+      </div>
+      <div class="actions preview-actions" role="group" aria-label="предпросмотр дубля" inert>
+        <a class="save-video text-action" download>скачать .mp4</a>
+        <button class="retake text-action" type="button">перезаписать</button>
+        <button class="close-preview text-action" type="button">закрыть</button>
+      </div>
     </div>
   </main>
   <script>
@@ -237,13 +456,27 @@
     const shiftLayer = collage.querySelector('.shift-layer');
     const shiftContext = shiftLayer.getContext('2d');
     const uploadButton = document.querySelector('.photo-button');
+    const frameToggle = collage.querySelector('.frame-toggle');
     const actions = document.querySelector('.actions');
+    const moreActions = actions.querySelector('.more-actions');
+    const moreToggle = moreActions.querySelector('.more-toggle');
+    const actionList = moreActions.querySelector('.action-list');
     const refreshButton = document.querySelector('.refresh-button');
     const downloadButton = document.querySelector('.download-button');
     const uploadStatus = document.querySelector('.upload-status');
     const photoInput = document.querySelector('.photo-input');
     const dropHint = document.querySelector('.drop-hint');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const recordButton = document.querySelector('.record-button');
+    const armedActions = document.querySelector('.armed-actions');
+    const recordingActions = document.querySelector('.recording-actions');
+    const stoppingActions = document.querySelector('.stopping-actions');
+    const previewActions = document.querySelector('.preview-actions');
+    const takeVideo = document.querySelector('.take-video');
+    const saveVideo = previewActions.querySelector('.save-video');
+    let takeState = 'idle';
+    let recording = null;
+
     const columnCount = 7;
     const rowCount = 10;
     // Screen approximations of Pantone Colors of the Year, 2000–2027.
@@ -462,9 +695,9 @@
           (y / rowCount - 0.43) / 0.43
         );
         const edge = Math.min(1, distanceFromCenter);
-        const strength = 0.7 + 0.3 * edge * edge * (3 - 2 * edge);
+        const strength = 0.28 + 0.72 * edge * edge * (3 - 2 * edge);
         const shift = baseShift * strength;
-        return { element, tileIndex, quadrant: index + 1, x, y, shift, lastHit: -Infinity, dx: 0, dy: 0 };
+        return { element, tileIndex, quadrant: index + 1, x, y, shift, lastHit: -Infinity, dx: 0, dy: 0, offsetX: 0, offsetY: 0 };
       })
     );
 
@@ -472,7 +705,7 @@
 
     function refreshDesign() {
       const colorIndex = chooseIndex(colors, previousDesign.colorIndex);
-      const layoutIndex = chooseIndex(layouts, previousDesign.layoutIndex);
+      const layoutIndex = frameLocked ? previousDesign.layoutIndex : chooseIndex(layouts, previousDesign.layoutIndex);
       previousDesign = { colorIndex, layoutIndex };
       backdrop = colors[colorIndex];
       document.documentElement.style.setProperty('--backdrop', backdrop);
@@ -482,7 +715,19 @@
         channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
       );
       const luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722;
+      document.documentElement.style.setProperty('--menu-tint', luminance > 0.65 ? '#59483f 16%' : '#fffaf4 42%');
       document.documentElement.style.setProperty('--action-ink', luminance >= 0.18 ? '#000' : '#fff');
+
+      try {
+        sessionStorage.setItem('collage-design', JSON.stringify(previousDesign));
+      } catch {
+        // A local file may not have access to session storage.
+      }
+
+      if (frameLocked) {
+        queueShiftRender();
+        return;
+      }
 
       const layout = layouts[layoutIndex]?.replace(/\s/g, '');
       for (const pixel of pixels) {
@@ -490,12 +735,6 @@
         pixel.covered = shape === '#' || Number(shape) === pixel.quadrant;
         pixel.radius = pixel.covered ? 1.2 : 1.05;
         pixel.element.classList.toggle('is-covered', pixel.covered);
-      }
-
-      try {
-        sessionStorage.setItem('collage-design', JSON.stringify(previousDesign));
-      } catch {
-        // A local file may not have access to session storage.
       }
 
       resetShift();
@@ -511,19 +750,19 @@
       const url = URL.createObjectURL(file);
       const preview = new Image();
       preview.src = url;
-      uploadStatus.textContent = 'Открываю фото…';
+      uploadStatus.textContent = 'открываю фото…';
 
       try {
         await preview.decode();
       } catch {
         URL.revokeObjectURL(url);
         if (request === uploadRequest) {
-          uploadStatus.textContent = 'Не удалось открыть фото. Попробуйте JPG, PNG или WebP.';
+          uploadStatus.textContent = 'не удалось открыть фото. попробуйте jpg, png или webp.';
         }
         return;
       }
 
-      if (request !== uploadRequest) {
+      if (request !== uploadRequest || takeState !== 'idle') {
         URL.revokeObjectURL(url);
         return;
       }
@@ -534,13 +773,43 @@
       if (currentPhotoUrl) URL.revokeObjectURL(currentPhotoUrl);
       currentPhotoUrl = url;
       sourcePhoto = preview;
+      displacement = initialDisplacement;
       resetShift();
       uploadButton.hidden = true;
-      actions.hidden = false;
+      frameToggle.hidden = false;
+      fitDock();
       uploadStatus.textContent = '';
     }
 
+    function setMenuOpen(open) {
+      moreToggle.setAttribute('aria-expanded', String(open));
+      actionList.inert = !open;
+    }
+
+    moreToggle.addEventListener('click', () => setMenuOpen(actionList.inert));
+    actionList.addEventListener('click', event => {
+      if (!event.target.closest('button')) return;
+      moreToggle.focus({ preventScroll: true });
+      setMenuOpen(false);
+    });
+    function closeMenuFromOutside(event) {
+      if (!actionList.inert && !moreActions.contains(event.target)) setMenuOpen(false);
+    }
+    document.addEventListener('pointerdown', closeMenuFromOutside);
+    document.addEventListener('focusin', closeMenuFromOutside);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !actionList.inert) {
+        event.preventDefault();
+        moreToggle.focus({ preventScroll: true });
+        setMenuOpen(false);
+      }
+    });
+
+    mask.addEventListener('click', event => {
+      if (!sourcePhoto && event.target.classList.contains('pixel')) uploadButton.click();
+    });
     uploadButton.addEventListener('click', () => photoInput.click());
+    actions.querySelector('.replace-button').addEventListener('click', () => photoInput.click());
     photoInput.addEventListener('change', () => {
       const [file] = photoInput.files;
       if (file) loadPhoto(file);
@@ -555,6 +824,7 @@
     stage.addEventListener('dragenter', event => {
       if (!Array.from(event.dataTransfer.types).includes('Files')) return;
       event.preventDefault();
+      if (takeState !== 'idle') return;
       dragDepth += 1;
       showDropTarget(true);
     });
@@ -572,14 +842,53 @@
       event.preventDefault();
       dragDepth = 0;
       showDropTarget(false);
+      if (takeState !== 'idle') return;
       const [file, extraFile] = event.dataTransfer.files;
 
       if (extraFile) {
-        uploadStatus.textContent = 'Перетащите одну фотографию.';
+        uploadStatus.textContent = 'перетащите одну фотографию.';
       } else if (file) {
         loadPhoto(file);
       }
     });
+
+    const initialDisplacement = 0.55;
+    const maxDisplacement = 2.7;
+    let displacement = initialDisplacement;
+
+    function adjustDisplacement(delta) {
+      const next = Math.max(0, Math.min(maxDisplacement, displacement + delta / 240));
+      if (next === displacement) return;
+      displacement = next;
+      if (!previewRemembered) rememberFrame();
+      queueShiftRender();
+    }
+
+    collage.addEventListener('wheel', event => {
+      if (!sourcePhoto || takeState === 'armed' || frameLocked || reducedMotion.matches || event.ctrlKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? collage.clientHeight : 1;
+      adjustDisplacement(event.deltaY * unit);
+    }, { passive: false });
+
+    // Two fingers scroll the effect on touchscreens. One finger still steers the trail.
+    let touchPair = null;
+    function trackTwoFingers(event) {
+      if (!sourcePhoto || takeState === 'armed' || frameLocked || event.touches.length !== 2) {
+        touchPair = null;
+        return;
+      }
+      const [a, b] = event.touches;
+      const pair = { y: (a.clientY + b.clientY) / 2, span: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
+      if (touchPair && event.type === 'touchmove') {
+        const dy = touchPair.y - pair.y;
+        if (Math.abs(dy) > Math.abs(pair.span - touchPair.span)) adjustDisplacement(dy * 3);
+      }
+      touchPair = pair;
+    }
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+      collage.addEventListener(type, trackTwoFingers, { passive: true });
+    }
 
     const trailLength = 1.7;
     let previous = null;
@@ -587,25 +896,112 @@
     let shiftFrame = 0;
     let captureTimer = 0;
     let rememberedFrame = null;
+    let displayedFrame = [];
+    let lastPaintTime = null;
+    let trackSettlingFrame = false;
+    let paintedDisplacement = initialDisplacement;
+    let frameLocked = false;
+    let previewRemembered = false;
 
-    function visibleFragments() {
-      return pixels.filter(pixel => distanceTravelled - pixel.lastHit <= trailLength);
+    function setFrameLocked(locked) {
+      frameLocked = locked;
+      frameToggle.setAttribute('aria-pressed', String(locked));
+      refreshButton.title = locked ? 'сменить цвет фона' : 'сменить композицию';
+      refreshButton.setAttribute('aria-label', refreshButton.title);
     }
+
+    // Some touch browsers also dispatch a click after a swipe.
+    let touchStart = null;
+    let ignoreTouchClick = false;
+    frameToggle.addEventListener('pointerdown', event => {
+      if (event.isPrimary) {
+        ignoreTouchClick = false;
+        touchStart = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null;
+      } else {
+        ignoreTouchClick = true;
+      }
+    });
+    frameToggle.addEventListener('pointermove', event => {
+      if (touchStart && Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y) > 6) {
+        ignoreTouchClick = true;
+      }
+    });
+    frameToggle.addEventListener('click', event => {
+      if (takeState !== 'idle' && takeState !== 'recording') return;
+      if (event.detail && ignoreTouchClick) return;
+      if (!frameLocked) {
+        rememberFrame();
+        displacement = paintedDisplacement;
+      }
+      endPath();
+      setFrameLocked(!frameLocked);
+      previewRemembered = true;
+      queueShiftRender();
+    });
 
     function rememberFrame() {
       clearTimeout(captureTimer);
       captureTimer = 0;
-      rememberedFrame = visibleFragments().map(({ x, y, dx, dy, shift }) => ({ x, y, dx, dy, shift }));
+      rememberedFrame = displayedFrame;
+      trackSettlingFrame = true;
+    }
+
+    function advanceTrail(now) {
+      const elapsed = lastPaintTime === null ? 1000 / 60 : now - lastPaintTime;
+      const enter = -Math.expm1(-elapsed / 45);
+      const release = -Math.expm1(-elapsed / 68);
+      const fragments = [];
+      let moving = false;
+
+      for (const pixel of pixels) {
+        if (pixel.covered) continue;
+        const age = (distanceTravelled - pixel.lastHit) / trailLength;
+        // Taper the last half of the path, then ease the remaining offset to zero.
+        const tail = Math.min(1, Math.max(0, 2 * (1 - age)));
+        const weight = tail * tail * (3 - 2 * tail);
+        const targetX = pixel.dx * weight;
+        const targetY = pixel.dy * weight;
+        const blend = weight ? enter : release;
+        pixel.offsetX += (targetX - pixel.offsetX) * blend;
+        pixel.offsetY += (targetY - pixel.offsetY) * blend;
+        if (Math.max(Math.abs(targetX - pixel.offsetX), Math.abs(targetY - pixel.offsetY)) < 0.001) {
+          pixel.offsetX = targetX;
+          pixel.offsetY = targetY;
+        } else {
+          moving = true;
+        }
+        if (pixel.offsetX || pixel.offsetY) {
+          fragments.push({ pixel, dx: pixel.offsetX, dy: pixel.offsetY });
+        }
+      }
+      lastPaintTime = moving ? now : null;
+      if (moving) queueShiftRender();
+      return fragments;
+    }
+
+    function resumeTrail() {
+      for (const pixel of pixels) {
+        pixel.lastHit = -Infinity;
+        pixel.offsetX = pixel.offsetY = 0;
+      }
+      for (const { pixel, dx, dy } of displayedFrame) {
+        pixel.offsetX = dx;
+        pixel.offsetY = dy;
+      }
+      lastPaintTime = null;
+      previewRemembered = false;
     }
 
     function resetShift() {
       endPath();
+      setFrameLocked(false);
+      displayedFrame = [];
       rememberedFrame = null;
-      distanceTravelled += trailLength + 1;
+      resumeTrail();
       queueShiftRender();
     }
 
-    function renderShift() {
+    function renderShift(now) {
       shiftFrame = 0;
       if (!sourcePhoto || !shiftContext) return;
 
@@ -616,15 +1012,24 @@
       if (shiftLayer.width !== width) shiftLayer.width = width;
       if (shiftLayer.height !== height) shiftLayer.height = height;
       shiftContext.clearRect(0, 0, width, height);
-      drawShift(shiftContext, width, height);
+      const frame = portraitFrame(width, height);
+      shiftContext.save();
+      shiftContext.translate(frame.left, frame.top);
+      displayedFrame = previewRemembered ? (rememberedFrame ?? []) : advanceTrail(now);
+      if (trackSettlingFrame) rememberedFrame = displayedFrame;
+      paintedDisplacement = displacement;
+      drawShift(shiftContext, frame.width, frame.height, displayedFrame);
+      shiftContext.restore();
     }
 
     function coverCrop(width, height) {
-      const scale = Math.max(width / sourcePhoto.naturalWidth, height / sourcePhoto.naturalHeight);
+      const photoWidth = sourcePhoto.naturalWidth;
+      const photoHeight = sourcePhoto.naturalHeight;
+      const scale = Math.max(width / photoWidth, height / photoHeight);
       return {
         scale,
-        x: (sourcePhoto.naturalWidth - width / scale) / 2,
-        y: (sourcePhoto.naturalHeight - height / scale) / 2,
+        x: (photoWidth - width / scale) / 2,
+        y: (photoHeight - height / scale) / 2,
       };
     }
 
@@ -636,54 +1041,46 @@
       return { left, top, w: right - left, h: bottom - top };
     }
 
-    function drawShift(context, width, height, fragments = visibleFragments()) {
-      if (reducedMotion.matches) return;
+    function drawShift(context, width, height, fragments, strength = displacement) {
+      if (reducedMotion.matches || !strength || !fragments.length) return;
 
-      const photoWidth = sourcePhoto.naturalWidth;
-      const photoHeight = sourcePhoto.naturalHeight;
-      const { scale, x: cropX, y: cropY } = coverCrop(width, height);
-      const cellWidth = width / columnCount;
-      const cellHeight = height / rowCount;
+      const crop = coverCrop(width, height);
+      const pieces = [];
+      // Cut all pieces before placing any of them, so overlaps stay visible.
+      context.fillStyle = backdrop;
+      for (const { pixel, dx: directionX, dy: directionY } of fragments) {
+        const rect = pixelRect(pixel, width, height);
+        const dx = Math.round(directionX * pixel.shift * strength * width / columnCount);
+        const dy = Math.round(directionY * pixel.shift * strength * height / rowCount);
+        if ((!dx && !dy) || !rect.w || !rect.h) continue;
+        context.fillRect(rect.left, rect.top, rect.w, rect.h);
+        pieces.push({ ...rect, dx, dy });
+      }
+
       context.fillStyle = '#fff';
-
-      for (const pixel of fragments) {
-        const { left, top, w, h } = pixelRect(pixel, width, height);
-        if (!w || !h) continue;
-
-        const sw = w / scale;
-        const sh = h / scale;
-        const shiftX = pixel.dx * pixel.shift * cellWidth;
-        const shiftY = pixel.dy * pixel.shift * cellHeight;
-        const sx = Math.min(photoWidth - sw, Math.max(0, cropX + (left - shiftX) / scale));
-        const sy = Math.min(photoHeight - sh, Math.max(0, cropY + (top - shiftY) / scale));
-
-        context.fillRect(left, top, w, h);
-        context.drawImage(sourcePhoto, sx, sy, sw, sh, left, top, w, h);
+      for (const { left, top, w, h, dx, dy } of pieces) {
+        const sx = crop.x + left / crop.scale;
+        const sy = crop.y + top / crop.scale;
+        context.fillRect(left + dx, top + dy, w, h);
+        context.drawImage(sourcePhoto, sx, sy, w / crop.scale, h / crop.scale,
+          left + dx, top + dy, w, h);
       }
     }
 
-    function downloadFrame() {
-      if (!sourcePhoto) return;
-
+    function portraitFrame(canvasWidth, canvasHeight) {
       const artboard = collage.getBoundingClientRect();
       const portrait = mask.getBoundingClientRect();
-      const output = document.createElement('canvas');
-      output.width = 1472;
-      output.height = 1840;
-      const context = output.getContext('2d');
-      if (!context) {
-        uploadStatus.textContent = 'Не удалось сохранить коллаж.';
-        return;
-      }
+      const left = Math.round((portrait.left - artboard.left) / artboard.width * canvasWidth);
+      const top = Math.round((portrait.top - artboard.top) / artboard.height * canvasHeight);
+      return { left, top, width: canvasWidth - 2 * left, height: canvasHeight - 2 * top };
+    }
 
-      const left = Math.round((portrait.left - artboard.left) / artboard.width * output.width);
-      const top = Math.round((portrait.top - artboard.top) / artboard.height * output.height);
-      const width = output.width - 2 * left;
-      const height = output.height - 2 * top;
+    function drawBase(context, { left, top, width, height }) {
       const { scale, x, y } = coverCrop(width, height);
 
       context.fillStyle = backdrop;
-      context.fillRect(0, 0, output.width, output.height);
+      context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+      context.save();
       context.translate(left, top);
       context.fillStyle = '#fff';
       context.fillRect(0, 0, width, height);
@@ -694,12 +1091,30 @@
         const { left, top, w, h } = pixelRect(pixel, width, height);
         context.fillRect(left, top, w, h);
       }
-      drawShift(context, width, height, rememberedFrame ?? visibleFragments());
+      context.restore();
+    }
+
+    function downloadFrame() {
+      if (!sourcePhoto) return;
+
+      const output = document.createElement('canvas');
+      output.width = 1472;
+      output.height = 1840;
+      const context = output.getContext('2d');
+      if (!context) {
+        uploadStatus.textContent = 'не удалось сохранить коллаж.';
+        return;
+      }
+
+      const frame = portraitFrame(output.width, output.height);
+      drawBase(context, frame);
+      context.translate(frame.left, frame.top);
+      drawShift(context, frame.width, frame.height, rememberedFrame ?? displayedFrame);
 
       uploadStatus.textContent = '';
       output.toBlob(blob => {
         if (!blob) {
-          uploadStatus.textContent = 'Не удалось сохранить коллаж.';
+          uploadStatus.textContent = 'не удалось сохранить коллаж.';
           return;
         }
 
@@ -713,6 +1128,225 @@
         setTimeout(() => URL.revokeObjectURL(url), 30000);
       }, 'image/png');
     }
+
+    const takeClock = document.querySelector('.take-clock');
+    const takeRate = 30;
+
+    function returnFromTake(message = '') {
+      uploadStatus.textContent = message;
+      if (saveVideo.hasAttribute('href')) {
+        showPreview();
+        return;
+      }
+      showDockState('idle');
+      frameToggle.hidden = false;
+      recordButton.focus({ preventScroll: true });
+    }
+
+    function releaseRecording() {
+      if (!recording) return;
+      clearInterval(recording.timer);
+      clearTimeout(recording.stopTimeout);
+      for (const track of recording.stream.getTracks()) track.stop();
+      recording = null;
+    }
+
+    function paintTakeFrame(fragments = displayedFrame, strength = paintedDisplacement) {
+      const { context, base, frame } = recording;
+      context.drawImage(base, 0, 0);
+      context.save();
+      context.translate(frame.left, frame.top);
+      drawShift(context, frame.width, frame.height, fragments, strength);
+      context.restore();
+    }
+
+    function showPreview() {
+      stage.classList.add('is-preview');
+      showDockState('preview');
+      collage.inert = true;
+      takeVideo.hidden = false;
+      saveVideo.focus({ preventScroll: true });
+      takeVideo.play().catch(() => {}); // Native controls also allow manual playback.
+    }
+
+    function hidePreview() {
+      stage.classList.remove('is-preview');
+      takeVideo.hidden = true;
+      collage.inert = false;
+      takeVideo.pause();
+    }
+
+    function closePreview() {
+      hidePreview();
+      takeVideo.removeAttribute('src');
+      takeVideo.load();
+      URL.revokeObjectURL(saveVideo.href);
+      saveVideo.removeAttribute('href');
+      returnFromTake();
+    }
+
+    // Keep the previous download until the replacement has a decodable frame.
+    function previewTake(blob) {
+      const url = URL.createObjectURL(blob);
+      const probe = document.createElement('video');
+      probe.preload = 'auto';
+      probe.muted = true;
+      probe.playsInline = true;
+      const timeout = setTimeout(() => finish(false), 10000);
+      function finish(valid) {
+        clearTimeout(timeout);
+        probe.onloadeddata = probe.onerror = null;
+        probe.removeAttribute('src');
+        probe.load();
+        if (!valid) {
+          URL.revokeObjectURL(url);
+          returnFromTake('не удалось открыть дубль. попробуйте ещё раз.');
+          return;
+        }
+        const previousUrl = saveVideo.getAttribute('href');
+        takeVideo.src = url;
+        saveVideo.href = url;
+        const extension = blob.type.includes('mp4') ? '.mp4' : '.webm';
+        saveVideo.download = 'photozz' + extension;
+        saveVideo.textContent = 'скачать ' + extension;
+        if (previousUrl) URL.revokeObjectURL(previousUrl);
+        showPreview();
+      }
+      probe.onloadeddata = () => finish(probe.videoWidth > 0);
+      probe.onerror = () => finish(false);
+      probe.src = url;
+    }
+
+    function armTake() {
+      if ((takeState !== 'idle' && takeState !== 'preview') || !sourcePhoto) return;
+      if (reducedMotion.matches) {
+        uploadStatus.textContent = 'для записи включите анимацию в настройках устройства.';
+        return;
+      }
+      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+        uploadStatus.textContent = 'этот браузер не поддерживает запись коллажа.';
+        return;
+      }
+
+      hidePreview();
+      let stream;
+      try {
+        const base = document.createElement('canvas');
+        base.width = 1080;
+        base.height = 1350;
+        const frame = portraitFrame(base.width, base.height);
+        drawBase(base.getContext('2d'), frame);
+        const output = base.cloneNode();
+        const context = output.getContext('2d');
+        stream = output.captureStream(takeRate);
+        const mimeType = ['video/mp4;codecs=avc1.42E028', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm']
+          .find(type => MediaRecorder.isTypeSupported(type));
+        const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+        const chunks = [];
+        recording = { base, context, frame, stream, recorder, chunks, timer: 0, stopTimeout: 0, startedAt: 0 };
+        recorder.ondataavailable = event => {
+          if (!event.data.size) return;
+          chunks.push(event.data);
+          if (recording?.recorder === recorder && takeState === 'stopping') stopEncoder();
+        };
+        recorder.onerror = () => {
+          if (recording?.recorder !== recorder) return;
+          releaseRecording();
+          returnFromTake('запись прервалась. попробуйте записать дубль ещё раз.');
+        };
+        recorder.onstop = () => {
+          if (recording?.recorder !== recorder) return;
+          releaseRecording();
+          if (chunks.length) {
+            previewTake(new Blob(chunks, { type: chunks[0].type || recorder.mimeType }));
+          } else {
+            returnFromTake('дубль пуст. попробуйте записать ещё раз.');
+          }
+        };
+        paintTakeFrame();
+      } catch {
+        for (const track of stream?.getTracks() ?? []) track.stop();
+        recording = null;
+        returnFromTake('не удалось подготовить запись видео в этом браузере.');
+        return;
+      }
+      endPath();
+      showDockState('armed');
+      uploadStatus.textContent = '';
+      armedActions.querySelector('button').focus({ preventScroll: true });
+    }
+
+    function startTake() {
+      try {
+        recording.recorder.start(150);
+      } catch {
+        releaseRecording();
+        returnFromTake('не удалось начать запись. попробуйте ещё раз.');
+        return;
+      }
+      setFrameLocked(false);
+      const keepControlFocus = armedActions.contains(document.activeElement);
+      takeClock.textContent = '0:00';
+      showDockState('recording');
+      if (keepControlFocus) recordingActions.querySelector('button').focus({ preventScroll: true });
+      const started = recording.startedAt = performance.now();
+      paintTakeFrame();
+      recording.timer = setInterval(() => {
+        paintTakeFrame();
+        const seconds = Math.floor((performance.now() - started) / 1000);
+        const stamp = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+        if (takeClock.textContent !== stamp) takeClock.textContent = stamp;
+      }, 1000 / takeRate);
+    }
+
+    function stopEncoder() {
+      clearInterval(recording.timer);
+      clearTimeout(recording.stopTimeout);
+      if (recording.recorder.state !== 'inactive') recording.recorder.stop();
+    }
+
+    function finishTake() {
+      if (takeState === 'armed') {
+        releaseRecording();
+        returnFromTake();
+      } else if (takeState === 'recording') {
+        stoppingActions.querySelector('time').textContent = takeClock.textContent;
+        showDockState('stopping');
+        clearInterval(recording.timer);
+        paintTakeFrame();
+        const remaining = 750 - (performance.now() - recording.startedAt);
+        if (recording.chunks.length || remaining <= 0) {
+          stopEncoder();
+        } else {
+          // Supply the held final image while the encoder is warming up. Some
+          // browsers deliver their first chunk only when stop() flushes it.
+          const lastFrame = displayedFrame;
+          const strength = paintedDisplacement;
+          recording.timer = setInterval(() => paintTakeFrame(lastFrame, strength), 1000 / takeRate);
+          recording.stopTimeout = setTimeout(stopEncoder, remaining);
+        }
+      }
+    }
+
+    recordButton.addEventListener('click', armTake);
+    for (const button of document.querySelectorAll('.take-control')) {
+      button.addEventListener('click', finishTake);
+    }
+    previewActions.querySelector('.close-preview').addEventListener('click', closePreview);
+    previewActions.querySelector('.retake').addEventListener('click', armTake);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && takeState === 'preview') {
+        event.preventDefault();
+        closePreview();
+      }
+      if (event.code === 'Space' && takeState === 'recording') {
+        event.preventDefault();
+        if (!event.repeat) finishTake();
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) finishTake();
+    });
 
     function queueShiftRender() {
       if (!shiftFrame) shiftFrame = requestAnimationFrame(renderShift);
@@ -732,6 +1366,7 @@
       const segmentStart = distanceTravelled;
       distanceTravelled += segmentLength;
       previous = point;
+      trackSettlingFrame = false;
 
       // Measure the trail in distance so the frame holds when the pointer stops.
       for (const pixel of pixels) {
@@ -749,13 +1384,26 @@
 
     collage.addEventListener('pointermove', event => {
       if (!currentPhotoUrl || !event.isPrimary || reducedMotion.matches) return;
+      if (frameLocked && takeState !== 'armed') return;
+      if (event.pointerType === 'touch' && touchPair) {
+        previous = null;
+        return;
+      }
 
       const bounds = mask.getBoundingClientRect();
       const point = {
         x: (event.clientX - bounds.left) / bounds.width * columnCount,
         y: (event.clientY - bounds.top) / bounds.height * rowCount,
       };
+      if (takeState === 'armed') {
+        if (point.x < 0 || point.x > columnCount || point.y < 0 || point.y > rowCount) return;
+        startTake();
+        if (takeState !== 'recording') return;
+      }
+      // The first event after re-entry establishes an origin without replacing the held pose.
+      if (previewRemembered && previous && (point.x !== previous.x || point.y !== previous.y)) resumeTrail();
       updateTrail(point);
+      if (previewRemembered) return;
 
       clearTimeout(captureTimer);
       const overPortrait = point.x >= 0 && point.x <= columnCount && point.y >= 0 && point.y <= rowCount;
@@ -766,22 +1414,85 @@
       clearTimeout(captureTimer);
       captureTimer = 0;
       previous = null;
+      trackSettlingFrame = false;
     }
 
-    collage.addEventListener('pointerleave', endPath);
+    collage.addEventListener('pointerleave', event => {
+      endPath();
+      if (takeState === 'recording') {
+        rememberedFrame = displayedFrame;
+        previewRemembered = true;
+        return;
+      }
+      if (event.pointerType === 'touch' || frameLocked) return;
+      if (!rememberedFrame) rememberFrame();
+      previewRemembered = true;
+      queueShiftRender();
+    });
     collage.addEventListener('pointercancel', endPath);
     collage.addEventListener('pointerup', event => {
-      if (event.pointerType !== 'touch') return;
+      touchStart = null;
+      if (frameLocked || event.pointerType !== 'touch') return;
 
-      if (captureTimer) rememberFrame();
+      if (takeState === 'recording' || captureTimer) rememberFrame();
       endPath();
+      if (rememberedFrame) previewRemembered = true;
+      queueShiftRender();
     });
     reducedMotion.addEventListener('change', () => {
+      if (reducedMotion.matches) finishTake();
       endPath();
       queueShiftRender();
     });
+    const actionDock = document.querySelector('.action-dock');
+    const dockPanels = {
+      idle: actions,
+      armed: armedActions,
+      recording: recordingActions,
+      stopping: stoppingActions,
+      preview: previewActions
+    };
+
+    function fitDock() {
+      const width = dockPanels[takeState].getBoundingClientRect().width;
+      if (width) actionDock.style.setProperty('--dock-width', width + 'px');
+    }
+
+    const dockObserver = new ResizeObserver(fitDock);
+    dockObserver.observe(actions, { box: 'border-box' });
+
+    function showDockState(next) {
+      const previous = dockPanels[takeState];
+      const current = dockPanels[next];
+      previous.inert = true;
+      current.inert = false;
+      takeState = next;
+      dockObserver.unobserve(previous);
+      dockObserver.observe(current, { box: 'border-box' });
+      fitDock();
+    }
+
+    const previewField = document.getElementById('preview-field');
+    function fitPreviewField() {
+      if (takeVideo.hidden) return;
+      const area = stage.getBoundingClientRect();
+      const video = takeVideo.getBoundingClientRect();
+      previewField.setAttribute('x', area.left - video.left);
+      previewField.setAttribute('y', area.top - video.top);
+      previewField.setAttribute('width', area.width);
+      previewField.setAttribute('height', area.height);
+    }
+    const fieldObserver = new ResizeObserver(fitPreviewField);
+    fieldObserver.observe(stage);
+    fieldObserver.observe(takeVideo);
+
     new ResizeObserver(queueShiftRender).observe(shiftLayer);
-    refreshButton.addEventListener('click', refreshDesign);
+    let refreshAngle = 0;
+    refreshButton.addEventListener('click', () => {
+      refreshAngle += 180;
+      refreshButton.style.setProperty('--refresh-angle', refreshAngle + 'deg');
+      refreshDesign();
+    });
     downloadButton.addEventListener('click', downloadFrame);
     refreshDesign();
   </script>
