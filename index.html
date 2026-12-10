@@ -371,6 +371,7 @@
       position: absolute;
       inset: 8.695652% 11.956522%;
       background: #fff;
+      clip-path: url(#portrait-clip);
     }
 
     .portrait img:not([hidden]) {
@@ -393,15 +394,6 @@
       grid-column: var(--column);
       display: grid;
       grid-template: repeat(2, 1fr) / repeat(2, 1fr);
-    }
-
-    .tile:empty,
-    .pixel.is-covered {
-      background: var(--backdrop);
-    }
-
-    .stage:not(.has-photo) .tile.is-label-space .pixel {
-      background: transparent;
     }
 
     .stage:not(.has-photo) :is(.pixel:not(.is-covered), .is-label-space .pixel) {
@@ -477,6 +469,7 @@
     <!-- Extend the encoded margin without a second player or changing the exported frame. -->
     <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
       <defs>
+        <clipPath id="portrait-clip" clipPathUnits="objectBoundingBox"><path /></clipPath>
         <filter id="preview-field" filterUnits="userSpaceOnUse" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
           <feOffset in="SourceGraphic" dx="0" dy="0" x=".03" y=".03" width=".02" height=".02" result="margin"/>
           <feTile in="margin"/>
@@ -782,6 +775,19 @@
       })
     );
 
+    const portraitPath = document.querySelector('#portrait-clip path');
+    portraitPath.setAttribute('transform', `scale(${1 / (2 * columnCount)} ${1 / (2 * rowCount)})`);
+
+    function updatePortraitClip() {
+      // A single filled path cancels shared edges even at fractional device pixels.
+      const cells = [];
+      for (const pixel of pixels) {
+        if (pixel.covered && (sourcePhoto || !tiles[pixel.tileIndex].tile.classList.contains('is-label-space'))) continue;
+        cells.push(`M${Math.floor(pixel.x * 2)} ${Math.floor(pixel.y * 2)}h1v1h-1z`);
+      }
+      portraitPath.setAttribute('d', cells.join(''));
+    }
+
     let backdrop;
 
     function refreshDesign() {
@@ -818,6 +824,7 @@
         pixel.element.classList.toggle('is-covered', pixel.covered);
       }
 
+      updatePortraitClip();
       resetShift();
     }
 
@@ -854,6 +861,7 @@
       if (currentPhotoUrl) URL.revokeObjectURL(currentPhotoUrl);
       currentPhotoUrl = url;
       sourcePhoto = preview;
+      updatePortraitClip();
       displacement = initialDisplacement;
       alignDrum();
       resetShift();
