@@ -19,8 +19,11 @@
     }
 
     .stage {
+      --height-limit: 80svh;
+      --collage-width: min(100vw, var(--height-limit), 736px);
       position: relative;
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr);
       height: 100vh;
       height: 100svh;
@@ -31,15 +34,87 @@
       grid-area: 1 / 1;
       position: relative;
       width: min(100%, 80vh, 736px);
-      width: min(100%, 80svh, 736px);
+      width: var(--collage-width);
       aspect-ratio: 4 / 5;
       touch-action: pinch-zoom;
       margin: 0;
     }
 
-    .stage.has-photo .collage {
+    .stage.has-photo .collage,
+    .shift-control {
       transform: translateY(max(-18px, -4svh));
     }
+
+    /* Vertical take on mishanaer/deslop's Wheel, using native scroll snap for touch. */
+    .shift-control {
+      --tick-height: 24px;
+      --drum-height: clamp(96px, 18svh, 144px);
+      display: none;
+      grid-area: 1 / 1;
+      position: relative;
+      left: calc(var(--collage-width) * .380435 + 30px);
+      width: 44px;
+      color: var(--action-ink);
+      text-align: center;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+    @media (hover: none) and (pointer: coarse) and (max-width: 600px),
+           (hover: none) and (pointer: coarse) and (max-height: 600px) {
+      .stage.has-photo {
+        /* 8px between photo and drum, 44px touch target, 6px outer margin. */
+        --collage-width: min(100vw, calc((100vw - 116px) / .76087), var(--height-limit), 736px);
+      }
+      .stage.has-photo .shift-control:not([hidden]) { display: block; }
+    }
+    .shift-control::before {
+      content: "";
+      position: absolute;
+      inset: calc((var(--drum-height) - var(--tick-height)) / 2) 0 auto;
+      height: var(--tick-height);
+      border-radius: 7px;
+      background: currentColor;
+      opacity: .14;
+      pointer-events: none;
+    }
+    .shift-strength {
+      height: var(--drum-height);
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+      touch-action: pan-y;
+      mask-image: linear-gradient(transparent, black 32%, black 68%, transparent);
+    }
+    .shift-strength::-webkit-scrollbar { display: none; }
+    .shift-strength::before, .shift-strength::after {
+      content: "";
+      display: block;
+      height: calc((var(--drum-height) - var(--tick-height)) / 2);
+    }
+    .shift-tick {
+      height: var(--tick-height);
+      scroll-snap-align: center;
+      display: grid;
+      place-items: center;
+    }
+    .shift-tick span {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .shift-tick span::before {
+      content: "";
+      width: 4px;
+      height: 1px;
+      background: currentColor;
+    }
+    .shift-control:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
+    .shift-control:has([aria-disabled="true"]) { opacity: .5; }
+    .shift-strength[aria-disabled="true"] { overflow: hidden; }
 
     .controls {
       position: absolute;
@@ -109,7 +184,7 @@
       width: max-content;
       max-width: calc(100vw - 20px);
       box-sizing: border-box;
-      padding: 2px 4px;
+      padding: 2px 8px;
     }
 
     .actions[inert] {
@@ -144,7 +219,7 @@
       padding: 12px;
       border-radius: 50%;
     }
-    .record-button { gap: 6px; padding-inline: 12px; }
+    .record-button { gap: 6px; padding-inline: 16px; }
     .record-button::before, .take-status.is-recording::before {
       content: "";
       width: 8px;
@@ -173,7 +248,7 @@
       bottom: calc(100% + 8px);
       width: max-content;
       display: grid;
-      padding: 4px;
+      padding: 4px 6px;
       border-radius: 26px;
       background: var(--menu-surface);
       color: #292321;
@@ -195,9 +270,9 @@
       }
     }
 
-    .action-list .text-action { border-radius: 22px; padding-inline: 14px; text-align: left; }
+    .action-list .text-action { border-radius: 22px; padding-inline: 18px; text-align: left; }
 
-    .take-actions { gap: 6px; padding-left: 16px; }
+    .take-actions { gap: 8px; padding-left: 20px; }
     .take-status { font-variant-numeric: tabular-nums; }
     .take-status.is-recording { display: inline-flex; align-items: center; gap: 6px; }
     @keyframes blink-recording { 50% { opacity: .28; } }
@@ -230,7 +305,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding-inline: 12px;
+      padding-inline: 14px;
       text-decoration: none;
     }
 
@@ -244,8 +319,8 @@
         padding-bottom: 48px;
       }
 
-      .stage.has-photo .collage {
-        width: min(100%, calc((100svh - 48px) * 0.8), 736px);
+      .stage.has-photo {
+        --height-limit: calc((100svh - 48px) * .8);
       }
     }
 
@@ -358,7 +433,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .frame-toggle { display: none; }
+      .frame-toggle, .stage.has-photo .shift-control:not([hidden]) { display: none; }
       .shift-layer {
         visibility: hidden;
       }
@@ -393,6 +468,11 @@
       <canvas class="shift-layer" aria-hidden="true"></canvas>
       <button class="frame-toggle" type="button" aria-label="зафиксировать кадр" aria-pressed="false" hidden></button>
       <p class="drop-hint" hidden>отпустите фото</p>
+    </div>
+    <div class="shift-control">
+      <div class="shift-strength" role="slider" tabindex="0" aria-labelledby="shift-label"
+        aria-orientation="vertical" aria-valuemin="0" aria-valuemax="2.7" aria-valuenow="0.55"></div>
+      <span id="shift-label">сдвиг</span>
     </div>
     <!-- Extend the encoded margin without a second player or changing the exported frame. -->
     <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
@@ -457,6 +537,7 @@
     const shiftContext = shiftLayer.getContext('2d');
     const uploadButton = document.querySelector('.photo-button');
     const frameToggle = collage.querySelector('.frame-toggle');
+    const shiftStrength = document.querySelector('.shift-strength');
     const actions = document.querySelector('.actions');
     const moreActions = actions.querySelector('.more-actions');
     const moreToggle = moreActions.querySelector('.more-toggle');
@@ -774,6 +855,7 @@
       currentPhotoUrl = url;
       sourcePhoto = preview;
       displacement = initialDisplacement;
+      alignDrum();
       resetShift();
       uploadButton.hidden = true;
       frameToggle.hidden = false;
@@ -854,40 +936,97 @@
 
     const initialDisplacement = 0.55;
     const maxDisplacement = 2.7;
+    const stepsPerUnit = 20;
+    const tickCount = Math.round(maxDisplacement * stepsPerUnit) + 1;
+    const strengthFormat = new Intl.NumberFormat('ru', { minimumFractionDigits: 2 });
     let displacement = initialDisplacement;
 
-    function adjustDisplacement(delta) {
-      const next = Math.max(0, Math.min(maxDisplacement, displacement + delta / 240));
+    const ticks = Array.from({ length: tickCount }, (_, index) => {
+      const row = document.createElement('div');
+      row.className = 'shift-tick';
+      row.setAttribute('aria-hidden', 'true');
+      const mark = document.createElement('span');
+      mark.textContent = strengthFormat.format(index / stepsPerUnit);
+      row.append(mark);
+      return row;
+    });
+    shiftStrength.append(...ticks);
+
+    function setDisplacement(value) {
+      const next = Math.max(0, Math.min(maxDisplacement, value));
       if (next === displacement) return;
       displacement = next;
       if (!previewRemembered) rememberFrame();
       queueShiftRender();
     }
 
+    function paintDrum(position) {
+      const center = Math.round(position);
+      const radius = shiftStrength.clientHeight / 2;
+      const pitch = ticks[0].offsetHeight;
+      if (!radius || !pitch) return;
+      // Project the visible marks onto a cylinder while keeping native scroll targets flat.
+      const visible = Math.ceil(radius / pitch) + 1;
+      for (let i = Math.max(0, center - visible); i <= Math.min(ticks.length - 1, center + visible); i++) {
+        const offset = (i - position) * pitch;
+        const angle = Math.min(Math.PI / 2, Math.max(-Math.PI / 2, offset / radius));
+        const y = radius * Math.sin(angle) - offset;
+        ticks[i].firstChild.style.transform = 'translateY(' + y + 'px) scaleY(' + Math.cos(angle) + ')';
+      }
+      shiftStrength.setAttribute('aria-valuenow', center / stepsPerUnit);
+      shiftStrength.setAttribute('aria-valuetext', ticks[center].textContent);
+    }
+
+    function alignDrum() {
+      const pitch = ticks[0].offsetHeight;
+      if (!pitch) return;
+      const index = Math.round(displacement * stepsPerUnit);
+      shiftStrength.scrollTop = index * pitch;
+      paintDrum(index);
+    }
+
+    new ResizeObserver(alignDrum).observe(shiftStrength);
+    shiftStrength.addEventListener('scroll', () => {
+      const pitch = ticks[0].offsetHeight;
+      if (!pitch || frameLocked) return;
+      const position = Math.max(0, Math.min(tickCount - 1, shiftStrength.scrollTop / pitch));
+      paintDrum(position);
+      setDisplacement(Math.round(position) / stepsPerUnit);
+    });
+    shiftStrength.addEventListener('click', event => {
+      const row = event.target.closest('.shift-tick');
+      if (row && !frameLocked) shiftStrength.scrollTop = ticks.indexOf(row) * row.offsetHeight;
+    });
+    shiftStrength.addEventListener('keydown', event => {
+      if (frameLocked) return;
+      const index = Math.round(displacement * stepsPerUnit);
+      const keys = { ArrowUp: index + 1, ArrowDown: index - 1, Home: 0, End: tickCount - 1 };
+      if (!Object.hasOwn(keys, event.key)) return;
+      event.preventDefault();
+      setDisplacement(keys[event.key] / stepsPerUnit);
+      alignDrum();
+    });
+
     collage.addEventListener('wheel', event => {
-      if (!sourcePhoto || takeState === 'armed' || frameLocked || reducedMotion.matches || event.ctrlKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      if (!sourcePhoto || frameLocked || reducedMotion.matches || shiftStrength.clientHeight ||
+          (takeState !== 'idle' && takeState !== 'recording') ||
+          event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       event.preventDefault();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? collage.clientHeight : 1;
-      adjustDisplacement(event.deltaY * unit);
+      setDisplacement(displacement + event.deltaY * unit / 240);
     }, { passive: false });
 
-    // Two fingers scroll the effect on touchscreens. One finger still steers the trail.
-    let touchPair = null;
-    function trackTwoFingers(event) {
-      if (!sourcePhoto || takeState === 'armed' || frameLocked || event.touches.length !== 2) {
-        touchPair = null;
-        return;
-      }
-      const [a, b] = event.touches;
-      const pair = { y: (a.clientY + b.clientY) / 2, span: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
-      if (touchPair && event.type === 'touchmove') {
-        const dy = touchPair.y - pair.y;
-        if (Math.abs(dy) > Math.abs(pair.span - touchPair.span)) adjustDisplacement(dy * 3);
-      }
-      touchPair = pair;
-    }
-    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
-      collage.addEventListener(type, trackTwoFingers, { passive: true });
+    // Let the browser own pinch gestures until all fingers have lifted.
+    let pinching = false;
+    for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+      collage.addEventListener(type, event => {
+        if (event.touches.length > 1) {
+          pinching = true;
+          endPath();
+        } else if (!event.touches.length) {
+          pinching = false;
+        }
+      }, { passive: true });
     }
 
     const trailLength = 1.7;
@@ -899,12 +1038,14 @@
     let displayedFrame = [];
     let lastPaintTime = null;
     let trackSettlingFrame = false;
-    let paintedDisplacement = initialDisplacement;
+    let paintedDisplacement = displacement;
     let frameLocked = false;
     let previewRemembered = false;
 
     function setFrameLocked(locked) {
       frameLocked = locked;
+      shiftStrength.setAttribute('aria-disabled', String(locked));
+      shiftStrength.tabIndex = locked ? -1 : 0;
       frameToggle.setAttribute('aria-pressed', String(locked));
       refreshButton.title = locked ? 'сменить цвет фона' : 'сменить композицию';
       refreshButton.setAttribute('aria-label', refreshButton.title);
@@ -932,6 +1073,7 @@
       if (!frameLocked) {
         rememberFrame();
         displacement = paintedDisplacement;
+        alignDrum();
       }
       endPath();
       setFrameLocked(!frameLocked);
@@ -1385,7 +1527,7 @@
     collage.addEventListener('pointermove', event => {
       if (!currentPhotoUrl || !event.isPrimary || reducedMotion.matches) return;
       if (frameLocked && takeState !== 'armed') return;
-      if (event.pointerType === 'touch' && touchPair) {
+      if (event.pointerType === 'touch' && pinching) {
         previous = null;
         return;
       }
@@ -1467,6 +1609,7 @@
       previous.inert = true;
       current.inert = false;
       takeState = next;
+      shiftStrength.parentElement.hidden = next !== 'idle' && next !== 'recording';
       dockObserver.unobserve(previous);
       dockObserver.observe(current, { box: 'border-box' });
       fitDock();
